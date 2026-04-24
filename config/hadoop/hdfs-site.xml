@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+    <property>
+        <name>dfs.replication</name>
+        <value>1</value>
+        <description>数据块副本数，伪分布式设置为1</description>
+    </property>
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>/opt/bigdata/services/hadoop/data/namenode</value>
+        <description>NameNode元数据存储目录</description>
+    </property>
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>/opt/bigdata/services/hadoop/data/datanode</value>
+        <description>DataNode数据存储目录</description>
+    </property>
+</configuration>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<configuration>
+
+    <!-- 元数据存储配置 - MySQL -->
+    <property>
+        <name>javax.jdo.option.ConnectionURL</name>
+        <value>jdbc:mysql://localhost:3306/hive?createDatabaseIfNotExist=true&amp;useSSL=false&amp;characterEncoding=utf8</value>
+        <description>JDBC连接URL</description>
+    </property>
+
+    <property>
+        <name>javax.jdo.option.ConnectionDriverName</name>
+        <value>com.mysql.jdbc.Driver</value>
+        <description>JDBC驱动类</description>
+    </property>
+
+    <property>
+        <name>javax.jdo.option.ConnectionUserName</name>
+        <value>hive</value>
+        <description>数据库用户名</description>
+    </property>
+
+    <property>
+        <name>javax.jdo.option.ConnectionPassword</name>
+        <value>hive123</value>
+        <description>数据库密码</description>
+    </property>
+
+    <!-- HDFS存储配置 -->
+    <property>
+        <name>hive.metastore.warehouse.dir</name>
+        <value>/user/hive/warehouse</value>
+        <description>Hive数据仓库在HDFS上的路径</description>
+    </property>
+
+    <property>
+        <name>hive.exec.scratchdir</name>
+        <value>/tmp/hive</value>
+        <description>Hive临时文件目录</description>
+    </property>
+
+    <!-- 元数据验证配置 -->
+    <property>
+        <name>hive.metastore.schema.verification</name>
+        <value>false</value>
+        <description>关闭元数据版本验证，避免版本不兼容问题</description>
+    </property>
+
+    <!-- 查询显示配置 -->
+    <property>
+        <name>hive.cli.print.header</name>
+        <value>true</value>
+        <description>查询结果显示列名</description>
+    </property>
+
+    <property>
+        <name>hive.cli.print.current.db</name>
+        <value>true</value>
+        <description>显示当前数据库</description>
+    </property>
+
+</configuration>
