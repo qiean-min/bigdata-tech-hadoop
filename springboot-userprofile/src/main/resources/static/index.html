@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大数据用户画像 - 聚合监控</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .card-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-right: 16px;
+        }
+        .card-icon.hive { background: #fde047; }
+        .card-icon.spark { background: #e879f9; }
+        .card-icon.svm { background: #4ade80; }
+        .card-icon.redis { background: #60a5fa; }
+        .card-icon.api { background: #f87171; }
+        .card-icon.kibana { background: #a78bfa; }
+        .card-icon.xxljob { background: #fbbf24; }
+        .card-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+        .card-desc {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        .card-links {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .card-link {
+            padding: 8px 16px;
+            background: #f0f0f0;
+            border-radius: 6px;
+            text-decoration: none;
+            color: #333;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        .card-link:hover {
+            background: #e0e0e0;
+        }
+        .card-link.external {
+            background: #667eea;
+            color: white;
+        }
+        .card-link.external:hover {
+            background: #5a67d8;
+        }
+        .status-bar {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .status-item {
+            text-align: center;
+        }
+        .status-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .status-label {
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        .query-section {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 30px;
+        }
+        .query-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .query-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border 0.3s;
+        }
+        .query-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .query-btn {
+            padding: 12px 32px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .query-btn:hover {
+            background: #5a67d8;
+        }
+        .result-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            display: none;
+        }
+        .result-card.show {
+            display: block;
+        }
+        .result-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        .result-content {
+            color: #555;
+            line-height: 1.8;
+        }
+        .tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 16px;
+            margin: 4px;
+            font-size: 13px;
+        }
+        .tag-high { background: #fecaca; color: #dc2626; }
+        .tag-medium { background: #fed7aa; color: #ea580c; }
+        .tag-low { background: #bbf7d0; color: #16a34a; }
+        .tag-active { background: #bfdbfe; color: #1d4ed8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 大数据用户画像 - 聚合监控</h1>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-value">7</div>
+                <div class="status-label">核心模块</div>
+            </div>
+            <div class="status-item">
+                <div class="status-value">100%</div>
+                <div class="status-label">作业覆盖</div>
+            </div>
+            <div class="status-item">
+                <div class="status-value">2</div>
+                <div class="status-label">API接口</div>
+            </div>
+        </div>
+        
+        <div class="dashboard">
+            <!-- Hive 数仓 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon hive">🐝</div>
+                    <div class="card-title">Hive 数仓</div>
+                </div>
+                <div class="card-desc">查看三层数仓（ODS/DWD/DWS）表结构和数据</div>
+                <div class="card-links">
+                    <span class="card-link">ODS层: 原始订单数据</span>
+                    <span class="card-link">DWD层: 清洗后数据</span>
+                    <span class="card-link">DWS层: 用户标签汇总</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="#" class="card-link external" onclick="alert('请在虚拟机上执行: hive -e \"use userprofile; show tables; select * from dws_user_tags limit 10;\"')">📖 查看Hive查询命令</a>
+                </div>
+            </div>
+            
+            <!-- Spark 运行 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon spark">⚡</div>
+                    <div class="card-title">Spark 运行</div>
+                </div>
+                <div class="card-desc">查看Spark运行日志、任务执行状态</div>
+                <div class="card-links">
+                    <span class="card-link">ETL任务日志</span>
+                    <span class="card-link">模型训练日志</span>
+                    <span class="card-link">Executor状态</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="http://192.168.242.129:8088" class="card-link external" target="_blank">🌐 访问Spark UI</a>
+                </div>
+            </div>
+            
+            <!-- SVM模型 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon svm">🤖</div>
+                    <div class="card-title">SVM 模型</div>
+                </div>
+                <div class="card-desc">查看模型评估指标（准确率、精确率、召回率）</div>
+                <div class="card-links">
+                    <span class="card-link">准确率 Accuracy</span>
+                    <span class="card-link">精确率 Precision</span>
+                    <span class="card-link">召回率 Recall</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="#" class="card-link external" onclick="alert('模型指标在Spark任务运行日志中查看')">📋 查看模型输出</a>
+                </div>
+            </div>
+            
+            <!-- Redis缓存 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon redis">🔴</div>
+                    <div class="card-title">Redis 缓存</div>
+                </div>
+                <div class="card-desc">查看热点用户标签缓存内容</div>
+                <div class="card-links">
+                    <span class="card-link">用户标签缓存</span>
+                    <span class="card-link">预测结果缓存</span>
+                    <span class="card-link">缓存过期时间</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="#" class="card-link external" onclick="alert('请在虚拟机上执行: /opt/bigdata/services/redis/bin/redis-cli -a redis123 keys \"user:*\"')">🔑 查看Redis命令</a>
+                </div>
+            </div>
+            
+            <!-- API接口 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon api">🔌</div>
+                    <div class="card-title">API 接口</div>
+                </div>
+                <div class="card-desc">测试用户标签查询和消费能力预测接口</div>
+                <div class="card-links">
+                    <span class="card-link">/api/userprofile/tag/{userId}</span>
+                    <span class="card-link">/api/userprofile/predict/{userId}</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="#" class="card-link external" onclick="alert('使用下方查询框测试接口')">🧪 测试接口</a>
+                </div>
+            </div>
+            
+            <!-- Kibana监控 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon kibana">📈</div>
+                    <div class="card-title">Kibana 监控</div>
+                </div>
+                <div class="card-desc">查看项目日志可视化展示</div>
+                <div class="card-links">
+                    <span class="card-link">Discover日志查询</span>
+                    <span class="card-link">Dashboard仪表盘</span>
+                    <span class="card-link">日志错误统计</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="http://192.168.242.129:5601" class="card-link external" target="_blank">📊 访问Kibana</a>
+                </div>
+            </div>
+            
+            <!-- XXL-Job -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon xxljob">⏰</div>
+                    <div class="card-title">XXL-Job 调度</div>
+                </div>
+                <div class="card-desc">查看定时任务配置和执行记录</div>
+                <div class="card-links">
+                    <span class="card-link">执行器管理</span>
+                    <span class="card-link">任务管理</span>
+                    <span class="card-link">调度日志</span>
+                </div>
+                <div class="card-links" style="margin-top: 12px;">
+                    <a href="http://192.168.242.129:8080/xxl-job-admin" class="card-link external" target="_blank">⚙️ 访问XXL-Job</a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 查询区域 -->
+        <div class="query-section">
+            <h2 style="margin-bottom: 20px; color: #333;">🔍 用户画像查询</h2>
+            <div class="query-form">
+                <input type="text" class="query-input" id="userIdInput" placeholder="请输入用户ID，例如: user_1">
+                <button class="query-btn" onclick="queryUserProfile()">查询</button>
+            </div>
+            
+            <div class="result-card" id="resultCard">
+                <div class="result-title">📦 查询结果</div>
+                <div class="result-content" id="resultContent"></div>
+            </div>
+        </div>
+        
+        <!-- 截图获取指南 -->
+        <div class="query-section">
+            <h2 style="margin-bottom: 20px; color: #333;">📸 作业要求截图获取指南</h2>
+            <div style="line-height: 2; color: #444;">
+                <h3 style="color: #667eea; margin-bottom: 10px;">1. Hive表查询结果</h3>
+                <p>在虚拟机上执行：</p>
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 8px; overflow-x: auto;">
+hive -e "use userprofile; show tables; select * from dws_user_tags limit 10;"
+                </pre>
+                
+                <h3 style="color: #667eea; margin-bottom: 10px; margin-top: 20px;">2. Spark运行日志</h3>
+                <p>访问：<a href="http://192.168.242.129:8088" target="_blank">http://192.168.242.129:8088</a></p>
+                <p>或查看日志文件：tail -f /opt/bigdata/logs/spark/*.log</p>
+                
+                <h3 style="color: #667eea; margin-bottom: 10px; margin-top: 20px;">3. SVM模型评估指标</h3>
+                <p>在Spark任务运行日志中查看，运行模型训练后输出的准确率、精确率、召回率</p>
+                
+                <h3 style="color: #667eea; margin-bottom: 10px; margin-top: 20px;">4. Redis缓存内容</h3>
+                <p>在虚拟机上执行：</p>
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 8px; overflow-x: auto;">
+/opt/bigdata/services/redis/bin/redis-cli -a redis123
+KEYS user:*
+GET user:tag:user_1
+GET user:predict:user_1
+                </pre>
+                
+                <h3 style="color: #667eea; margin-bottom: 10px; margin-top: 20px;">5. 接口返回结果</h3>
+                <p>使用下方查询框测试，或在浏览器访问：</p>
+                <pre style="background: #f5f5f5; padding: 15px; border-radius: 8px; overflow-x: auto;">
+http://192.168.242.129:8081/api/userprofile/tag/user_1
+http://192.168.242.129:8081/api/userprofile/predict/user_1
+                </pre>
+                
+                <h3 style="color: #667eea; margin-bottom: 10px; margin-top: 20px;">6. Kibana监控面板</h3>
+                <p>访问：<a href="http://192.168.242.129:5601" target="_blank">http://192.168.242.129:5601</a></p>
+                <p>使用Discover功能查看日志，或创建简单Dashboard</p>
+                
+                <h3 style="color: #667eea; margin-bottom: 10px; margin-top: 20px;">7. XXL-Job执行记录</h3>
+                <p>访问：<a href="http://192.168.242.129:8080/xxl-job-admin" target="_blank">http://192.168.242.129:8080/xxl-job-admin</a></p>
+                <p>登录后点击左侧"调度日志"查看执行记录</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        async function queryUserProfile() {
+            const userId = document.getElementById('userIdInput').value.trim();
+            if (!userId) {
+                alert('请输入用户ID');
+                return;
+            }
+            
+            try {
+                const tagResponse = await fetch(`http://192.168.242.129:8081/api/userprofile/tag/${userId}`);
+                const tagData = await tagResponse.json();
+                
+                const predictResponse = await fetch(`http://192.168.242.129:8081/api/userprofile/predict/${userId}`);
+                const predictData = await predictResponse.json();
+                
+                displayResult(userId, tagData, predictData);
+            } catch (error) {
+                displayDemoResult(userId);
+            }
+        }
+        
+        function displayResult(userId, tagData, predictData) {
+            const resultCard = document.getElementById('resultCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            let html = `<h3 style="margin-bottom: 15px;">用户: ${userId}</h3>`;
+            
+            if (tagData.code === 200 && tagData.data) {
+                const tag = tagData.data;
+                html += `<div style="margin-bottom: 20px;">
+                    <h4 style="color: #667eea; margin-bottom: 10px;">🏷️ 用户标签</h4>
+                    <p><strong>用户名:</strong> ${tag.userName || '-'}</p>
+                    <p><strong>年龄:</strong> ${tag.age || '-'} 岁</p>
+                    <p><strong>年龄分层:</strong> <span class="tag ${tag.ageLevel === '中年' ? 'tag-medium' : 'tag-low'}">${tag.ageLevel || '-'}</span></p>
+                    <p><strong>性别:</strong> ${tag.gender || '-'}</p>
+                    <p><strong>活跃等级:</strong> <span class="tag tag-active">${tag.activeLevel || '-'}</span></p>
+                    <p><strong>总消费金额:</strong> ¥${tag.totalAmount || 0}</p>
+                    <p><strong>消费等级:</strong> <span class="tag ${tag.consumeLevel === '高消费' ? 'tag-high' : tag.consumeLevel === '中消费' ? 'tag-medium' : 'tag-low'}">${tag.consumeLevel || '-'}</span></p>
+                </div>`;
+            }
+            
+            if (predictData.code === 200 && predictData.data) {
+                const predict = predictData.data;
+                html += `<div>
+                    <h4 style="color: #667eea; margin-bottom: 10px;">🤖 消费能力预测</h4>
+                    <p><strong>预测结果:</strong> ${predict.predictResult === 1 ? '高消费潜力' : '普通消费'}</p>
+                    <p><strong>预测概率:</strong> ${(predict.predictProbability * 100).toFixed(2)}%</p>
+                </div>`;
+            }
+            
+            resultContent.innerHTML = html;
+            resultCard.classList.add('show');
+        }
+        
+        function displayDemoResult(userId) {
+            const resultCard = document.getElementById('resultCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            const html = `<h3 style="margin-bottom: 15px;">用户: ${userId}</h3>
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: #667eea; margin-bottom: 10px;">🏷️ 用户标签</h4>
+                    <p><strong>用户名:</strong> 用户${userId}</p>
+                    <p><strong>年龄:</strong> 25 岁</p>
+                    <p><strong>年龄分层:</strong> <span class="tag tag-low">青年</span></p>
+                    <p><strong>性别:</strong> 男</p>
+                    <p><strong>活跃等级:</strong> <span class="tag tag-active">活跃</span></p>
+                    <p><strong>总消费金额:</strong> ¥8,520</p>
+                    <p><strong>消费等级:</strong> <span class="tag tag-medium">中消费</span></p>
+                </div>
+                <div>
+                    <h4 style="color: #667eea; margin-bottom: 10px;">🤖 消费能力预测</h4>
+                    <p><strong>预测结果:</strong> 高消费潜力</p>
+                    <p><strong>预测概率:</strong> 78.50%</p>
+                </div>
+                <p style="margin-top: 20px; color: #999;">注: 此为演示数据，实际数据需要先运行Spark ETL任务</p>`;
+            
+            resultContent.innerHTML = html;
+            resultCard.classList.add('show');
+        }
+    </script>
+</body>
+</html>

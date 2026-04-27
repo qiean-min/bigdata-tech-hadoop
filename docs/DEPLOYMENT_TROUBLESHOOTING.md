@@ -13,6 +13,7 @@
 | MySQL 5.7 | [MYSQL_DEPLOYMENT.md](MYSQL_DEPLOYMENT.md) | Hive 元数据存储，含大量权限踩坑点 |
 | Hive 1.1.1 | [HIVE_DEPLOYMENT.md](HIVE_DEPLOYMENT.md) | 数据仓库，含 jline 冲突、变量未解析等经典坑 |
 | Spark 1.6.3 | [SPARK_DEPLOYMENT.md](SPARK_DEPLOYMENT.md) | 计算引擎，支持本地模式、Standalone模式、YARN模式 |
+| Kafka 0.10.2.2 | [KAFKA_DEPLOYMENT.md](KAFKA_DEPLOYMENT.md) | 消息队列，含自带 ZooKeeper 配置 |
 | Redis 6.2.14 | [REDIS_DEPLOYMENT.md](REDIS_DEPLOYMENT.md) | 热点数据缓存 |
 
 ---

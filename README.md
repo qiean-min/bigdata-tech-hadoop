@@ -15,6 +15,7 @@
 | [docs/MYSQL_DEPLOYMENT.md](docs/MYSQL_DEPLOYMENT.md) | MySQL 5.7 部署指南（含SELinux、权限、密码重置等坑） |
 | [docs/HIVE_DEPLOYMENT.md](docs/HIVE_DEPLOYMENT.md) | Hive 1.1.1 部署指南（**重点推荐**，含所有踩坑点详解） |
 | [docs/SPARK_DEPLOYMENT.md](docs/SPARK_DEPLOYMENT.md) | Spark 1.6.3 部署，Spark Shell、WordCount 测试 |
+| [docs/KAFKA_DEPLOYMENT.md](docs/KAFKA_DEPLOYMENT.md) | Kafka 0.10.2.2 部署，自带 ZooKeeper，生产消费测试 |
 | [docs/REDIS_DEPLOYMENT.md](docs/REDIS_DEPLOYMENT.md) | Redis 6.2.14 部署指南 |
 | **其他辅助文档** | |
 | [docs/deployment_overview.md](docs/deployment_overview.md) | 部署架构与目录说明（旧版） |

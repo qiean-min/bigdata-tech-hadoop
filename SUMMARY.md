@@ -50,7 +50,9 @@
 | **MySQL 5.7** | [docs/MYSQL_DEPLOYMENT.md](docs/MYSQL_DEPLOYMENT.md) | Hive元数据存储，详细记录初始化权限问题、SELinux坑、密码重置方法等 |
 | **Hive 1.1.1** | [docs/HIVE_DEPLOYMENT.md](docs/HIVE_DEPLOYMENT.md) | 数据仓库，**重点推荐**，详细记录了jline版本冲突、系统变量未解析、MySQL hive@localhost用户缺失等全部踩坑点和解决方案 |
 | **Spark 1.6.3** | [docs/SPARK_DEPLOYMENT.md](docs/SPARK_DEPLOYMENT.md) | 计算引擎，支持本地模式、Standalone模式、YARN模式，附WordCount测试 |
+| **Kafka 0.10.2.2** | [docs/KAFKA_DEPLOYMENT.md](docs/KAFKA_DEPLOYMENT.md) | 消息队列，含自带 ZooKeeper 配置，生产消费测试 |
 | **Redis 6.2.14** | [docs/REDIS_DEPLOYMENT.md](docs/REDIS_DEPLOYMENT.md) | 热点数据缓存，CentOS7 gcc 4.8.5编译说明 |
+| **Elasticsearch & Kibana 6.8.23** | [docs/ELK_DEPLOYMENT.md](docs/ELK_DEPLOYMENT.md) | 全文检索与日志可视化 |
 
 > **作用**：每个组件独立成档，部署哪个就看哪个，方便查阅。
 

@@ -14,3 +14,7 @@ doc/homework_requirements.txt
 scripts/*
 
 sql/*
+
+data/*.csv
+data/*.parquet
+data/*.json
