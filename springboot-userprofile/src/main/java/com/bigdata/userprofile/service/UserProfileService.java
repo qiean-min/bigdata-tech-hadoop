@@ -10,13 +10,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class UserProfileService {
 
     private static final Logger logger = LoggerFactory.getLogger(UserProfileService.class);
+
+    private static final long REDIS_TTL_HOURS = 1;
 
     @Autowired
     private UserTagRepository userTagRepository;
@@ -29,30 +33,34 @@ public class UserProfileService {
 
     public UserTag getUserTagByUserId(String userId) {
         String redisKey = "user:tag:" + userId;
-        
-        UserTag userTag = (UserTag) redisTemplate.opsForValue().get(redisKey);
-        if (userTag != null) {
-            return userTag;
+
+        // 优先从 Redis Hash 读取（与 spark-etl 写入格式一致）
+        Map<Object, Object> hashEntries = redisTemplate.opsForHash().entries(redisKey);
+        if (hashEntries != null && !hashEntries.isEmpty()) {
+            return mapToUserTag(hashEntries);
         }
-        
-        userTag = userTagRepository.findByUserId(userId);
+
+        // 回查 MySQL
+        UserTag userTag = userTagRepository.findByUserId(userId);
         if (userTag != null) {
-            redisTemplate.opsForValue().set(redisKey, userTag, 1, TimeUnit.HOURS);
+            cacheUserTagToRedis(userTag);
         }
         return userTag;
     }
 
     public UserConsumePredict getUserConsumePredictByUserId(String userId) {
         String redisKey = "user:predict:" + userId;
-        
-        UserConsumePredict predict = (UserConsumePredict) redisTemplate.opsForValue().get(redisKey);
-        if (predict != null) {
-            return predict;
+
+        // 优先从 Redis Hash 读取（与 spark-etl 写入格式一致）
+        Map<Object, Object> hashEntries = redisTemplate.opsForHash().entries(redisKey);
+        if (hashEntries != null && !hashEntries.isEmpty()) {
+            return mapToUserConsumePredict(hashEntries);
         }
-        
-        predict = userConsumePredictRepository.findByUserId(userId);
+
+        // 回查 MySQL
+        UserConsumePredict predict = userConsumePredictRepository.findByUserId(userId);
         if (predict != null) {
-            redisTemplate.opsForValue().set(redisKey, predict, 1, TimeUnit.HOURS);
+            cacheUserConsumePredictToRedis(predict);
         }
         return predict;
     }
@@ -67,39 +75,37 @@ public class UserProfileService {
 
     public void preloadHotUserTagsToRedis() {
         logger.info("开始批量预热热点用户标签到Redis...");
-        
+
         List<UserTag> allUserTags = userTagRepository.findAll();
         int count = 0;
-        
+
         for (UserTag userTag : allUserTags) {
-            String redisKey = "user:tag:" + userTag.getUserId();
-            redisTemplate.opsForValue().set(redisKey, userTag, 1, TimeUnit.HOURS);
+            cacheUserTagToRedis(userTag);
             count++;
-            
+
             if (count % 100 == 0) {
                 logger.info("已预热 {} 个用户标签到Redis", count);
             }
         }
-        
+
         logger.info("用户标签预热完成，共 {} 条记录", count);
     }
 
     public void preloadHotUserPredictionsToRedis() {
         logger.info("开始批量预热热点用户预测结果到Redis...");
-        
+
         List<UserConsumePredict> allPredictions = userConsumePredictRepository.findAll();
         int count = 0;
-        
+
         for (UserConsumePredict predict : allPredictions) {
-            String redisKey = "user:predict:" + predict.getUserId();
-            redisTemplate.opsForValue().set(redisKey, predict, 1, TimeUnit.HOURS);
+            cacheUserConsumePredictToRedis(predict);
             count++;
-            
+
             if (count % 100 == 0) {
                 logger.info("已预热 {} 个用户预测结果到Redis", count);
             }
         }
-        
+
         logger.info("用户预测结果预热完成，共 {} 条记录", count);
     }
 
@@ -108,5 +114,72 @@ public class UserProfileService {
         preloadHotUserTagsToRedis();
         preloadHotUserPredictionsToRedis();
         logger.info("所有数据预热完成");
+    }
+
+    private void cacheUserTagToRedis(UserTag userTag) {
+        String redisKey = "user:tag:" + userTag.getUserId();
+        Map<String, String> hash = new HashMap<>();
+        hash.put("userId", userTag.getUserId());
+        hash.put("userName", userTag.getUserName() != null ? userTag.getUserName() : "");
+        hash.put("age", userTag.getAge() != null ? userTag.getAge().toString() : "0");
+        hash.put("ageLevel", userTag.getAgeLevel() != null ? userTag.getAgeLevel() : "");
+        hash.put("gender", userTag.getGender() != null ? userTag.getGender() : "");
+        hash.put("activeLevel", userTag.getActiveLevel() != null ? userTag.getActiveLevel() : "");
+        hash.put("totalAmount", userTag.getTotalAmount() != null ? userTag.getTotalAmount().toString() : "0.0");
+        hash.put("consumeLevel", userTag.getConsumeLevel() != null ? userTag.getConsumeLevel() : "");
+
+        redisTemplate.opsForHash().putAll(redisKey, hash);
+        redisTemplate.expire(redisKey, REDIS_TTL_HOURS, TimeUnit.HOURS);
+    }
+
+    private void cacheUserConsumePredictToRedis(UserConsumePredict predict) {
+        String redisKey = "user:predict:" + predict.getUserId();
+        Map<String, String> hash = new HashMap<>();
+        hash.put("userId", predict.getUserId());
+        hash.put("predictResult", predict.getPredictResult() != null ? predict.getPredictResult().toString() : "0");
+        hash.put("predictProbability", predict.getPredictProbability() != null ? predict.getPredictProbability().toString() : "0.0");
+
+        redisTemplate.opsForHash().putAll(redisKey, hash);
+        redisTemplate.expire(redisKey, REDIS_TTL_HOURS, TimeUnit.HOURS);
+    }
+
+    private UserTag mapToUserTag(Map<Object, Object> hashEntries) {
+        UserTag userTag = new UserTag();
+        userTag.setUserId(getStringValue(hashEntries, "userId"));
+        userTag.setUserName(getStringValue(hashEntries, "userName"));
+        userTag.setAge(getIntValue(hashEntries, "age"));
+        userTag.setAgeLevel(getStringValue(hashEntries, "ageLevel"));
+        userTag.setGender(getStringValue(hashEntries, "gender"));
+        userTag.setActiveLevel(getStringValue(hashEntries, "activeLevel"));
+        userTag.setTotalAmount(getDoubleValue(hashEntries, "totalAmount"));
+        userTag.setConsumeLevel(getStringValue(hashEntries, "consumeLevel"));
+        return userTag;
+    }
+
+    private UserConsumePredict mapToUserConsumePredict(Map<Object, Object> hashEntries) {
+        UserConsumePredict predict = new UserConsumePredict();
+        predict.setUserId(getStringValue(hashEntries, "userId"));
+        predict.setPredictResult(getIntegerValue(hashEntries, "predictResult"));
+        predict.setPredictProbability(getDoubleValue(hashEntries, "predictProbability"));
+        return predict;
+    }
+
+    private String getStringValue(Map<Object, Object> map, String key) {
+        Object val = map.get(key);
+        return val != null ? val.toString() : null;
+    }
+
+    private Integer getIntValue(Map<Object, Object> map, String key) {
+        String val = getStringValue(map, key);
+        return val != null ? Integer.parseInt(val) : null;
+    }
+
+    private Integer getIntegerValue(Map<Object, Object> map, String key) {
+        return getIntValue(map, key);
+    }
+
+    private Double getDoubleValue(Map<Object, Object> map, String key) {
+        String val = getStringValue(map, key);
+        return val != null ? Double.parseDouble(val) : null;
     }
 }

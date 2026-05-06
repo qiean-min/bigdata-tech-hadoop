@@ -11,34 +11,33 @@ import org.apache.spark.streaming.kafka._
 object KafkaOrderConsumer {
     def main(args: Array[String]): Unit = {
         println("========== 开始Kafka数据消费 ==========")
-        
+
         val conf = new SparkConf()
             .setAppName("KafkaOrderConsumer")
-            .setMaster("local[2]")
-            .set("spark.driver.memory", "4g")
-            .set("spark.executor.memory", "4g")
+            .setMaster(AppConfig.SPARK_MASTER)
+            .set("spark.driver.memory", AppConfig.SPARK_DRIVER_MEMORY)
+            .set("spark.executor.memory", AppConfig.SPARK_EXECUTOR_MEMORY)
             .set("spark.driver.maxResultSize", "2g")
-        
-        val ssc = new StreamingContext(conf, Seconds(30))
+
+        val ssc = new StreamingContext(conf, Seconds(AppConfig.SPARK_STREAMING_BATCH_INTERVAL))
         val hiveContext = new HiveContext(ssc.sparkContext)
-        
+
         import hiveContext.implicits._
-        
+
         val kafkaParams: Map[String, String] = Map(
-            "zookeeper.connect" -> "localhost:2181",
-            "group.id" -> "order_consumer_group",
+            "zookeeper.connect" -> AppConfig.KAFKA_ZOOKEEPER,
+            "group.id" -> AppConfig.KAFKA_GROUP_ID,
             "zookeeper.session.timeout.ms" -> "500",
             "zookeeper.sync.time.ms" -> "250",
             "auto.commit.interval.ms" -> "1000"
         )
-        
-        val topic = "order_events"
-        val topics: Map[String, Int] = Map(topic -> 1)
-        
+
+        val topics: Map[String, Int] = Map(AppConfig.KAFKA_TOPIC -> 1)
+
         val messages = KafkaUtils.createStream[
-            String, 
-            String, 
-            kafka.serializer.StringDecoder, 
+            String,
+            String,
+            kafka.serializer.StringDecoder,
             kafka.serializer.StringDecoder
         ](
             ssc,
@@ -46,21 +45,21 @@ object KafkaOrderConsumer {
             topics,
             org.apache.spark.storage.StorageLevel.DISK_ONLY
         )
-        
+
         val lines: org.apache.spark.streaming.dstream.DStream[String] = messages.map(_._2)
-        
+
         lines.foreachRDD { rdd =>
             if (!rdd.isEmpty()) {
                 val count = rdd.count()
                 println(s"接收到 $count 条记录")
-                
+
                 val schema = new StructType()
                     .add(StructField("order_id", StringType, nullable = true))
                     .add(StructField("user_id", StringType, nullable = true))
                     .add(StructField("product_id", StringType, nullable = true))
                     .add(StructField("amount", DoubleType, nullable = true))
                     .add(StructField("create_time", StringType, nullable = true))
-                
+
                 val rowRDD = rdd.zipWithIndex.map(pair => {
                     val line = pair._1.asInstanceOf[String]
                     val index = pair._2
@@ -74,22 +73,22 @@ object KafkaOrderConsumer {
                         } catch { case _: Exception => 0.0 }
                         val createTime = if (parts(2).trim.nonEmpty) parts(2) else ""
                         val productId = if (parts(5).trim.nonEmpty) parts(5) else ""
-                        
+
                         Row(orderId, userId, productId, amount, createTime)
                     } else {
                         Row(s"order_$index", s"user_$index", "", 0.0, "")
                     }
                 })
-                
+
                 val df = hiveContext.createDataFrame(rowRDD, schema)
-                
-                hiveContext.sql("CREATE DATABASE IF NOT EXISTS userprofile")
-                df.write.mode(SaveMode.Append).saveAsTable("userprofile.ods_user_orders_streaming")
-                
+
+                hiveContext.sql(s"CREATE DATABASE IF NOT EXISTS ${AppConfig.HIVE_DATABASE}")
+                df.write.mode(SaveMode.Append).saveAsTable(s"${AppConfig.HIVE_DATABASE}.ods_user_orders_streaming")
+
                 println(s"已保存 $count 条记录到Hive表 ods_user_orders_streaming")
             }
         }
-        
+
         ssc.start()
         ssc.awaitTermination()
     }
