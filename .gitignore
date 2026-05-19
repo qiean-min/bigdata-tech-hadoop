@@ -18,3 +18,9 @@ sql/*
 data/*.csv
 data/*.parquet
 data/*.json
+data/*.png
+
+*.*.excalidraw
+
+# claude文件
+CLAUDE.md
