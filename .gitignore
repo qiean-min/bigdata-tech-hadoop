@@ -18,3 +18,4 @@ sql/*
 data/*.csv
 data/*.parquet
 data/*.json
+data/pictures/
